@@ -1,10 +1,14 @@
 {
   "name": "magpie-codearts-bridge",
-  "version": "0.1.0",
-  "description": "Keep Huawei Cloud CodeArts Agent's model picker synced with magpie",
+  "version": "0.2.0",
+  "description": "Connect Huawei Cloud CodeArts Agent to magpie as a native magpie Agent",
   "type": "module",
-  "main": "index.js",
-  "keywords": ["magpie-plugin", "opencode-plugin", "codearts"],
+  "scripts": {
+    "check": "node --check codearts.agent.js",
+    "test": "node --test test/codearts.agent.test.js test/codearts.integration.test.js test/codearts.e2e.test.js"
+  },
+  "files": ["codearts.agent.js", "README.md", "LICENSE"],
+  "keywords": ["magpie", "magpie-agent", "codearts", "huaweicloud"],
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -14,10 +18,11 @@
     "url": "https://github.com/luoye-cpu/magpie-codearts-bridge/issues"
   },
   "magpie": {
-    "name": "CodeArts Bridge",
+    "agent": "./codearts.agent.js",
+    "name": "CodeArts Agent",
     "summary": {
-      "en": "Keep CodeArts Agent's model picker synced with the magpie gateway.",
-      "zh": "把码道 Agent 的模型选择器持续同步到 magpie 网关。"
+      "en": "Connect Huawei Cloud CodeArts Agent to magpie and keep its OpenCode provider catalog current.",
+      "zh": "把华为云码道 Agent 原生接入 magpie，并自动维护它的 OpenCode 模型目录。"
     }
   }
 }
