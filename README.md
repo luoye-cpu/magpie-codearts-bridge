@@ -17,6 +17,12 @@ edits made inside those managed objects while connected are not retained.
 The gateway key is sent in `x-api-key`, and `options.apiKey` is temporarily
 cleared to avoid CodeArts' credential migration breaking model synchronization.
 
+A model's entry carries the reasoning effort CodeArts saves when the user picks
+one (`options.reasoningEffort`). Magpie rebuilds each entry on a catalog sync,
+so the Agent names `currentModelsFrom: "provider.magpie.models"`: Magpie hands
+`connect` the entries the file holds now, and an entry for a model still in the
+catalog keeps that choice. Removal still follows the catalog.
+
 ```text
 %USERPROFILE%\.codeartsdoer\codearts-data\codearts.json
 ```
@@ -24,6 +30,9 @@ cleared to avoid CodeArts' credential migration breaking model synchronization.
 The model list is regenerated during Magpie's normal Agent sync when the models
 supplied to this Agent change; no plugin-side polling timer or environment
 variable is needed.
+For a model that remains in the catalog, a reasoning effort selected in
+CodeArts is retained when Magpie refreshes that model's entry. A removed model
+is removed from the managed catalog as before.
 
 ## Install
 

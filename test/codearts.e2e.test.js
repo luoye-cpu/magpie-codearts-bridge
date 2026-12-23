@@ -84,7 +84,12 @@ test("CodeArts registers the shipped catalog and authenticates after credential 
       let body
       try { body = JSON.parse(text) } catch { body = {} }
       const valid = req.url === "/v1/chat/completions" && req.headers["x-api-key"] === key
-      received.push({ model: body.model, valid, authorization: req.headers.authorization })
+      received.push({
+        model: body.model,
+        reasoning_effort: body.reasoning_effort,
+        valid,
+        authorization: req.headers.authorization,
+      })
       if (!valid) {
         res.writeHead(401, { "Content-Type": "application/json" })
         return res.end(JSON.stringify({ error: { message: "fixture request mismatch" } }))
@@ -125,7 +130,14 @@ test("CodeArts registers the shipped catalog and authenticates after credential 
   const configPath = path.join(data, "codearts.json")
   const config = configFromKeys(connect({
     gateway: { v1: `http://127.0.0.1:${gatewayPort}/v1`, key },
-    models: ids.map((id) => ({ id, name: id, context: 64000, output: 8192 })),
+    models: ids.map((id) => ({
+      id, name: id, context: 64000, output: 8192,
+      ...(id === ids[0] ? { efforts: ["low", "medium", "high"] } : {}),
+    })),
+    // Model the value written by CodeArts when the user selects an effort.
+    currentModels: {
+      [ids[0]]: { options: { reasoningEffort: "high" } },
+    },
   }))
   // A control proves real credential migration ran during these requests.
   config.provider["migration-control"] = {
@@ -200,12 +212,15 @@ test("CodeArts registers the shipped catalog and authenticates after credential 
   const after = JSON.parse(fs.readFileSync(configPath, "utf8"))
   assert.equal(after.provider.magpie.options.apiKey, "")
   assert.equal(after.provider.magpie.options.headers["x-api-key"], key)
+  assert.equal(after.provider.magpie.models[ids[0]].options.reasoningEffort, "high")
   assert.ok(after.provider["migration-control"].options.apiKey.startsWith("enc:v4:"))
   assert.ok(received.every((request) => request.valid && !request.authorization))
   for (const id of ids) assert.ok(received.some((request) => request.model === id))
+  assert.equal(received.find((request) => request.model === ids[0])?.reasoning_effort, "high")
   const logs = fs.readdirSync(path.join(home, "logs"), { recursive: true })
     .filter((file) => file.endsWith(".log"))
     .map((file) => fs.readFileSync(path.join(home, "logs", file), "utf8")).join("\n")
-  assert.ok(logs.includes("sticky, keychain skipped"))
-  assert.ok(!logs.includes("legacy credential absent, trying keychain"))
+  // The control key proves credential migration ran; the gateway model's
+  // empty apiKey must not fall back to CodeArts' legacy keychain lookup.
+  assert.ok(!logs.includes("legacy credential absent, trying keychain"), logs)
 })

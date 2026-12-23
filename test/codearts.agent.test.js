@@ -25,6 +25,11 @@ test("package declares a native, connect-only CodeArts Agent", () => {
   assert.equal(agent.format, "json")
   assert.equal(agent.model, undefined)
   assert.equal(agent.bin, "codearts-agent")
+  // CodeArts keeps a model's chosen effort inside its entry, which Magpie
+  // rebuilds on a catalog sync: the entries are under this key, beside the
+  // merged headers key (Magpie reads it only when the module names it).
+  assert.deepEqual(agent.merge, ["provider.magpie.options.headers"])
+  assert.equal(agent.currentModelsFrom, "provider.magpie.models")
 })
 
 test("connection owns only provider.magpie and uses the supplied gateway", () => {
@@ -67,6 +72,21 @@ test("catalog updates replace removed models and refresh names and limits", () =
   assert.equal(updated.options.baseURL, "http://127.0.0.1:5000/v1")
   assert.equal(updated.options.headers["x-api-key"], "rotated-fixture-key")
   assert.ok(original.models["vendor/removed"])
+})
+
+test("catalog refresh keeps CodeArts' selected effort for listed models only", () => {
+  const currentModels = {
+    [model.id]: { options: { reasoningEffort: "high", userOption: "ignore" } },
+    "vendor/removed": { options: { reasoningEffort: "medium" } },
+  }
+  const updated = configFromKeys(connect({ gateway, models: [
+    { ...model, efforts: ["low", "medium", "high"] },
+    { id: "vendor/added" },
+  ], currentModels })).provider.magpie
+
+  assert.deepEqual(updated.models[model.id].options, { reasoningEffort: "high" })
+  assert.equal(updated.models["vendor/removed"], undefined)
+  assert.equal(updated.models["vendor/added"].options, undefined)
 })
 
 test("models without names use their model ID", () => {

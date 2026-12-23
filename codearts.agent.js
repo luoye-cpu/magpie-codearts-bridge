@@ -14,6 +14,10 @@ export const agent = {
   // Magpie also tracks newly created containers under these paths so a
   // disconnect can remove them if they are still empty.
   merge: ["provider.magpie.options.headers"],
+  // CodeArts writes its per-model choices (its reasoning effort) into each
+  // model's own entry, which Magpie rebuilds on a catalog sync: name where
+  // those entries are so connect can carry the agent's choice forward.
+  currentModelsFrom: "provider.magpie.models",
   ua: ["codearts-agent"],
   website: "https://www.huaweicloud.com/product/codearts.html",
   description: "Huawei Cloud CodeArts Agent on magpie's gateway.",
@@ -24,11 +28,19 @@ export const agent = {
     "Restart CodeArts Agent after connecting or after magpie changes its model list to ensure the updated configuration is loaded.",
 }
 
-function modelEntry(model) {
+function modelEntry(model, currentModels) {
   const id = typeof model?.id === "string" ? model.id.trim() : ""
   if (!id) return null
 
   const entry = { name: model.name || id }
+  const current = currentModels && Object.hasOwn(currentModels, id)
+    ? currentModels[id] : null
+  const options = current?.options
+  // CodeArts writes a model's selected reasoning effort into its options.
+  // Preserve that choice when Magpie refreshes the generated catalog.
+  if (options && Object.hasOwn(options, "reasoningEffort")) {
+    entry.options = { reasoningEffort: options.reasoningEffort }
+  }
   const context = Number.isFinite(model.context) && model.context > 0 ? model.context : 0
   const output = Number.isFinite(model.output) && model.output > 0 ? model.output : 0
   // CodeArts requires both numbers; its own unknown-limit default is zero.
@@ -53,13 +65,13 @@ function modelEntry(model) {
   return [id, entry]
 }
 
-export function connect({ gateway, models } = {}) {
+export function connect({ gateway, models, currentModels } = {}) {
   if (!gateway?.v1 || !gateway.key) {
     throw new Error("Choose a magpie gateway before connecting CodeArts Agent.")
   }
 
   const catalog = Object.fromEntries(
-    (models || []).map(modelEntry).filter(Boolean),
+    (models || []).map((model) => modelEntry(model, currentModels)).filter(Boolean),
   )
   // CodeArts only registers models whose per-model option enables display.
   // Manage each option object so removed models leave no empty scaffolding.

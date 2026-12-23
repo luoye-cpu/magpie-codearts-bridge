@@ -91,14 +91,26 @@ func TestCodeArtsNative(t *testing.T) {
 		if err := provider.Save(provider.Provider{ID: "deepseek", Name: "DeepSeek", Chat: "http://127.0.0.1:9/v1", Key: "fixture", Models: []string{"flash", "new.model"}}); err != nil {
 			t.Fatal(err)
 		}
-		for range 3 {
+		for sync := range 3 {
+			if sync == 1 {
+				config := read(t, a.Path)
+				models := config["provider"].(map[string]any)["magpie"].(map[string]any)["models"].(map[string]any)
+				entry := models["deepseek/flash"].(map[string]any)
+				entry["options"] = map[string]any{"reasoningEffort": "high"}
+				write(t, a.Path, config)
+			}
 			if err := a.Sync(); err != nil {
 				t.Fatal(err)
 			}
 		}
 		models := magpie(t, a)["models"].(map[string]any)
-		if models["deepseek/new.model"] == nil || models["deepseek/pro"] != nil {
+		if models["deepseek/new.model"] == nil || models["deepseek/pro"] != nil || models["deepseek/flash"] == nil {
 			t.Fatal("catalog did not follow model additions and removals")
+		}
+		entry, _ := models["deepseek/flash"].(map[string]any)
+		options, _ := entry["options"].(map[string]any)
+		if options["reasoningEffort"] != "high" {
+			t.Fatalf("CodeArts' selected reasoning effort was lost on catalog sync: %v", entry)
 		}
 		opts = magpie(t, a)["options"].(map[string]any)
 		if opts["deepseek/new.model"].(map[string]any)["displayEnabled"] != true || opts["deepseek/flash"].(map[string]any)["displayEnabled"] != true {
@@ -112,6 +124,10 @@ func TestCodeArtsNative(t *testing.T) {
 		}
 		if err := a.Sync(); err != nil {
 			t.Fatal(err)
+		}
+		models = magpie(t, a)["models"].(map[string]any)
+		if models["deepseek/flash"] != nil {
+			t.Fatal("removed model's selected effort stayed in the managed catalog")
 		}
 		opts = magpie(t, a)["options"].(map[string]any)
 		if opts["deepseek/pro"].(map[string]any)["displayEnabled"] != true || opts["deepseek/flash"] != nil {
